@@ -8,6 +8,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Notable user-visible changes are recorded here. This project follows semantic
 versioning for release tags.
 
+## [2.11] - 2026-12-31
+
+### Fixed
+
+- `host-disk` keeps the current floppy inserted when Amiberry refuses a
+  replacement. It waits for the new disk before reporting success.
+- `host-config` distinguishes a permission denial from an invalid setting.
+  Both tools return `10` when Amiberry denies the request (#37).
+
 ## [2.10] - 2026-11-20
 
 ### Added
@@ -189,6 +198,7 @@ versioning for release tags.
 - Added `host-env` and the UAE MHI MP3 decoder library.
 - Added UAESND recording support and driver refinements.
 
+[2.11]: https://github.com/BlitterStudio/host-tools/compare/v2.10...v2.11
 [2.10]: https://github.com/BlitterStudio/host-tools/compare/v2.9...v2.10
 [2.9]: https://github.com/BlitterStudio/host-tools/compare/v2.8...v2.9
 [2.8]: https://github.com/BlitterStudio/host-tools/compare/v2.7...v2.8

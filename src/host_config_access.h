@@ -29,6 +29,9 @@
  * configuration (changed_prefs) and Amiberry applies it on its next frame.
  * It returns 0, or 5 when a known option is given a value it rejects; an
  * unknown option is ignored and still returns 0, so callers search first.
+ * Newer Amiberry versions return 13 for a change the guest is not permitted
+ * to make: without Native Code only some settings can be changed, and
+ * native_code itself can only be changed on the host.
  * The trap never writes anything to the output buffer when setting.
  *
  * Amiberry keeps the search text and position in one static, shared by every
@@ -49,6 +52,7 @@
 #define HOST_CONFIG_BUSY 4
 
 #define HOST_CONFIG_SET_REJECTED 5
+#define HOST_CONFIG_SET_DENIED 13
 
 /* The semaphore is created by the first tool to run and stays for the session. */
 #define HOST_CONFIG_LOCK_NAME "host-tools.config"

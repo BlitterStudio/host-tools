@@ -184,6 +184,12 @@ static void test_set_errors(void)
     require(strstr(text, "Amiberry did not accept chipset: invalid value") != NULL, "rejected value is reported");
     require(fake_set_count == 0, "a rejected value changes nothing");
 
+    fake_change_denied = 1;
+    require(run_args("set", "cpu_speed", "max", NULL) == HOST_RETURN_ERROR, "change Amiberry does not permit");
+    require(strstr(text, "permission denied") != NULL && strstr(text, "invalid value") == NULL,
+            "a denied change is not reported as an invalid value");
+    fake_change_denied = 0;
+
     require(run_args("set", "shellexec", "calc", NULL) == HOST_RETURN_ERROR, "shellexec refused");
     require(strstr(text, "host-run") != NULL, "shellexec points to host-run");
     require(run_args("set", "dbg", "x", NULL) == HOST_RETURN_ERROR, "dbg refused");

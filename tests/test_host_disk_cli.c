@@ -167,7 +167,33 @@ static void test_replace_waits_for_change_delay(void)
     fake_frames = 0;
     require(run_args("insert", "0", "Work:disks/with space.adf", NULL) == 0, "replace");
     require(fake_frames >= 100, "the new disk goes in after the disk change delay");
-    require(fake_eject_calls == 1, "the old disk is ejected first");
+    require(fake_eject_calls == 0, "Amiberry swaps the disks; the tool does not eject first");
+}
+
+static void test_refused_replacement_keeps_disk(void)
+{
+    fake_reset();
+    require(run_args("insert", "0", "Work:disks/good.adf", NULL) == 0, "first insert");
+    fake_insert_restricted = 1;
+    require(run_args("insert", "0", "Work:disks/with space.adf", NULL) == HOST_RETURN_ERROR,
+            "a refused replacement fails");
+    require(strstr(text, "did not accept the disk image for DF0:") != NULL, "the refusal is reported");
+    require(strstr(text, "Inserted") == NULL, "no success is reported");
+    fake_run_frames(FAKE_EJECT_FRAMES + 5);
+    require(strcmp(fake_drives[0].df, "/host/disks/good.adf") == 0 && fake_drives[0].in == 1,
+            "the original disk stays in the drive");
+    require(fake_eject_calls == 0, "nothing was ejected");
+}
+
+/* The first poll after the request lands on the new path with the old disk. */
+static void test_old_disk_with_new_name_is_not_success(void)
+{
+    fake_reset();
+    require(run_args("insert", "0", "Work:disks/good.adf", NULL) == 0, "first insert");
+    fake_takeover_wait = 4;
+    require(run_args("insert", "0", "Work:disks/bad.adf", NULL) == HOST_RETURN_ERROR,
+            "the old disk under the new path is not the new disk");
+    require(strstr(text, "Inserted") == NULL, "no success is reported");
 }
 
 static void test_search_semaphore(void)
@@ -288,6 +314,8 @@ int main(void)
     test_fake_shows_old_disk_with_new_name();
     test_insert_after_failed_load();
     test_replace_waits_for_change_delay();
+    test_refused_replacement_keeps_disk();
+    test_old_disk_with_new_name_is_not_success();
     test_search_semaphore();
     test_insert_path_kinds();
     test_insert_host_path();

@@ -301,6 +301,8 @@ set sends the option with the rest of the line as its value, joined with single 
 
 Amiberry ignores an unknown option and still reports success, so set first checks that get can find the option. An option that is not listed prints "Unknown option" and returns 10. Amiberry answers a set with a result code and no message, so for a value it rejects host-config can only say that Amiberry did not accept it and return 10. Amiberry may also accept a value it cannot use without reporting anything, so read the option back with get.
 
+Newer Amiberry versions limit what a program on the Amiga can change. Without Native Code, only some emulation settings can be set, such as CPU, chipset, floppy speed, sound and display settings. native_code itself can only be changed in Amiberry on the host. For a change that is not permitted, host-config prints "permission denied" and returns 10. Older Amiberry versions do not apply these limits.
+
 Amiberry cannot take an empty value or a value with a double quote or a control character. It copies each value into a buffer without checking the length, and the buffer is 260 characters on Windows hosts, so host-config refuses values longer than 259 characters, after a path is translated. It also refuses shellexec and dbg. shellexec would run a host command without the Native Code setting that host-run needs, and dbg drives Amiberry's debugger.
 
 Amiberry keeps one search state for all programs, so host-config and host-disk take a shared semaphore while they read the configuration. A tool that cannot get it within about five seconds reports that another host tool is reading the configuration.
@@ -310,7 +312,7 @@ Examples:
 host-config get cpu_speed
 host-config set cpu_speed max
 
-host-config works the same on Linux, macOS and Windows hosts. It runs no host commands and needs uae.resource but not Native Code.
+host-config works the same on Linux, macOS and Windows hosts. It runs no host commands and needs uae.resource. Native Code is needed only for the changes that newer Amiberry versions limit.
 
 @endnode
 
@@ -329,7 +331,9 @@ Without arguments, host-disk prints one line per drive: the host path of the ima
 
 insert takes an Amiga path or a host path. An existing Amiga path is translated to its host path. A path on a mounted volume or assign that does not exist is an error. Any other argument, such as /home/me/disk.adf or C:\Disks\disk.adf, is used as a host path as written. Amiberry loads whatever its floppy drive accepts, such as ADF, ADZ, DMS and IPF images. The host path can be at most 255 characters.
 
-Amiberry loads the image a moment after the request. When a disk is already in the drive, host-disk ejects it first, waits about two seconds for the Amiga to notice the change, then inserts the new one. It waits until the disk is in the drive, then prints "Inserted". It returns 10 if the drive is not in the configuration, if the path cannot be translated, or if the disk is still not loaded after about eight seconds. In that case it clears the image from the drive and tells you to check that the file exists on the host and is a readable image. Ctrl-C stops the wait.
+Amiberry loads the image a moment after the request. When a disk is already in the drive, Amiberry ejects it and keeps the drive empty for about two seconds, so the Amiga notices the change, before the new one goes in. host-disk waits until the new disk is in the drive, then prints "Inserted". It returns 10 if the drive is not in the configuration, if the path cannot be translated, if Amiberry refuses the image, or if the disk is still not loaded after about eight seconds. A refused image leaves the disk in the drive as it was. After a load that fails, host-disk clears the image from the drive and tells you to check that the file exists on the host and is a readable image. Ctrl-C stops the wait, not a disk change that Amiberry has already accepted.
+
+Without Native Code, newer Amiberry versions accept only an image that is listed in Amiberry's disk swapper or is already set for the drive.
 
 eject empties the drive. Like insert, it returns 10 for a drive that is not in the configuration.
 
@@ -337,7 +341,7 @@ Example:
 
 host-disk insert DF0: Work:Disks/Game.adf
 
-host-disk works the same on Linux, macOS and Windows hosts. It runs no host commands and needs uae.resource but not Native Code.
+host-disk works the same on Linux, macOS and Windows hosts. It runs no host commands and needs uae.resource. Native Code is needed only to insert images that newer Amiberry versions would otherwise refuse.
 
 @endnode
 

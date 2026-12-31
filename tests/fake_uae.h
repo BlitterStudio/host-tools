@@ -102,6 +102,9 @@ static int fake_insert_calls;
 static int fake_insert_drive;
 static char fake_insert_name[512];
 static int fake_eject_calls;
+static int fake_insert_restricted;  /* InsertDisk refuses a path other than the current one */
+static int fake_takeover_wait;      /* frames before a changed path is taken over */
+static int fake_change_denied;      /* trap 82 refuses every change with code 13 */
 static int fake_set_count;
 static char fake_set_lines[FAKE_SET_LOG][FAKE_LINE_MAX];
 
@@ -140,6 +143,9 @@ FAKE void fake_reset(void)
     fake_insert_drive = -1;
     fake_insert_name[0] = '\0';
     fake_eject_calls = 0;
+    fake_insert_restricted = 0;
+    fake_takeover_wait = 0;
+    fake_change_denied = 0;
     fake_set_count = 0;
     fake_store_valid = 0;
     fake_have_search = 0;
@@ -184,7 +190,7 @@ FAKE void fake_frame(void)
         } else if (drive->wait > 0 && --drive->wait == 0) {
             drive->in = fake_image_loads(drive->df);
         }
-        if (strcmp(drive->df, drive->pending) != 0) {
+        if (fake_takeover_wait == 0 && strcmp(drive->df, drive->pending) != 0) {
             strcpy(drive->df, drive->pending);
             if (drive->df[0] == '\0') {
                 drive->in = 0;
@@ -196,6 +202,9 @@ FAKE void fake_frame(void)
                 drive->wait = 1;
             }
         }
+    }
+    if (fake_takeover_wait > 0) {
+        fake_takeover_wait--;
     }
     for (int i = 0; fake_options[i].name; i++) {
         if (fake_options[i].has_pending) {
@@ -457,6 +466,8 @@ FAKE int fake_config_modify(int index, const char *parms, size_t size, char *out
             fake_have_search = 1;
         }
         err = -1;
+    } else if (fake_change_denied) {
+        err = 13;
     } else {
         err = fake_execcmdline(argc, argv);
     }
@@ -498,7 +509,8 @@ FAKE int fake_calltrap(int trap, ...)
                 fake_insert_drive = (int)drive;
                 snprintf(fake_insert_name, sizeof(fake_insert_name), "%s", name);
             }
-            if (drive > 3 || strlen(name) >= FAKE_NAME_MAX) {
+            if (drive > 3 || strlen(name) >= FAKE_NAME_MAX ||
+                (fake_insert_restricted && name[0] && strcmp(name, fake_drives[drive].df) != 0)) {
                 result = 0;
             } else {
                 strcpy(fake_drives[drive].pending, name);

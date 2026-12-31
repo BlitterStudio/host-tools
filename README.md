@@ -23,7 +23,7 @@ For details, see the [command reference](https://github.com/BlitterStudio/host-t
 
 ## Requirements
 
--   Amiberry v6.0 or newer, or a build with the `uae.resource`/`uaelib` support the tools use. Enable **Native Code** execution in the Amiberry settings for the command tools and the MHI library. `host-quit`, `host-config` and `host-disk` are the exceptions: they need only `uae.resource`. The UAESND AHI driver also needs the UAESND sound board enabled.
+-   Amiberry v6.0 or newer, or a build with the `uae.resource`/`uaelib` support the tools use. Enable **Native Code** execution in the Amiberry settings for the command tools and the MHI library. `host-quit`, `host-config` and `host-disk` are the exceptions: they need only `uae.resource`, although without Native Code newer Amiberry versions limit which settings `host-config` can change and which images `host-disk` can insert. The UAESND AHI driver also needs the UAESND sound board enabled.
 -   All command tools work on Linux, macOS and Windows hosts. The audio components use Amiberry's emulated interfaces and do not depend on the host system.
 -   On Windows, `host-shell` needs Amiberry 8.6.0 or newer and Windows 10 version 1809 or later, which provides the ConPTY pseudo console. The other command tools need a current Amiberry.
 

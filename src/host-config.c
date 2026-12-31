@@ -195,6 +195,11 @@ static int set_option(const char *option, int argc, char *argv[], int first_valu
     }
 
     rc = host_config_apply(line);
+    if (rc == HOST_CONFIG_SET_DENIED) {
+        printf("Amiberry did not allow setting %s: permission denied\n", option);
+        printf("Without Native Code, only some settings can be changed. native_code itself can only be changed on the host.\n");
+        return HOST_RETURN_ERROR;
+    }
     if (rc == HOST_CONFIG_SET_REJECTED) {
         printf("Amiberry did not accept %s: invalid value\n", option);
         return HOST_RETURN_ERROR;

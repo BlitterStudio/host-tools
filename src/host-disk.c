@@ -13,19 +13,19 @@ static const char version[] = "$VER: Host-Disk " VERSION_STR " (" DATE_STR ")";
 
 /*
  * Inserting and ejecting set the drive's image path in Amiberry's pending
- * configuration (InsertDisk, trap 5). Amiberry takes the path over at its
- * next frame, but a disk that is in the drive leaves only a frame after
- * that, and Amiberry records the path whether or not the image can be read.
- * GetUaeConfig (trap 1) reports the running state: the image path and
- * whether the drive holds a disk, so the tool polls that to learn the
- * result. To replace a disk it ejects first, so the new path never shows
- * up next to the old disk.
+ * configuration (InsertDisk, trap 5). Amiberry may refuse the request, which
+ * changes nothing. Otherwise it takes the path over at its next frame, ejects
+ * a disk that is in the drive a frame after that and inserts the new image
+ * after its disk change delay. It records the path whether or not the image
+ * can be read. GetUaeConfig (trap 1) reports the running state: the image
+ * path and whether the drive holds a disk, so the tool polls that to learn
+ * the result. For a moment that state shows the new path with the old disk.
  */
 #define POLL_TICKS 5
 #define INSERT_POLLS 80
 #define EJECT_POLLS 30
-/* the disk change delay: about two seconds, as Amiberry applies between an eject and an insert */
-#define CHANGE_DELAY_POLLS 20
+/* longer than Amiberry's disk change delay of about two seconds */
+#define STABLE_POLLS 20
 
 static struct UAE_CONFIG uae_config;
 
@@ -202,27 +202,18 @@ static int insert_disk(int drive, const char *file)
         return 0;
     }
 
-    /*
-     * Replacing a disk: Amiberry takes the new path over at once but ejects
-     * the old disk a frame later, so for a moment the drive shows the new
-     * path with the old disk. Eject first and wait for an empty drive, then
-     * give the Amiga the disk change delay before the new disk goes in.
-     */
-    if (drive_has_disk(drive) || drive_image(drive)[0] != '\0') {
-        int had_disk = drive_has_disk(drive);
-
-        if (eject_and_wait(drive) != 0) {
-            return HOST_RETURN_ERROR;
-        }
-        for (int poll = 0; had_disk && poll < CHANGE_DELAY_POLLS; poll++) {
-            if (wait_interrupted()) {
-                return HOST_RETURN_ERROR;
-            }
-        }
+    /* Amiberry acts only on a change, so a path that is set but not loaded is cleared first. */
+    if (strcmp(drive_image(drive), target) == 0 && eject_and_wait(drive) != 0) {
+        return HOST_RETURN_ERROR;
     }
+
+    /* In a drive with no disk and no path, the next disk can only be the new one. */
+    int emptied = !drive_has_disk(drive) && drive_image(drive)[0] == '\0';
+    int stable = 0;
 
     if (!InsertDisk((UBYTE *)target, (ULONG)drive)) {
         printf("Amiberry did not accept the disk image for DF%d:\n", drive);
+        printf("Without Native Code, Amiberry may accept only images in its disk swapper.\n");
         return HOST_RETURN_ERROR;
     }
 
@@ -230,7 +221,16 @@ static int insert_disk(int drive, const char *file)
         if (!read_state()) {
             return HOST_RETURN_ERROR;
         }
-        if (drive_has_disk(drive) && strcmp(drive_image(drive), target) == 0) {
+        /*
+         * A disk under the new path is the new one once the drive has been
+         * seen empty under that path, or when it stays there for too long to
+         * be the old disk on its way out.
+         */
+        if (strcmp(drive_image(drive), target) != 0) {
+            stable = 0;
+        } else if (!drive_has_disk(drive)) {
+            emptied = 1;
+        } else if (emptied || stable++ >= STABLE_POLLS) {
             printf("Inserted %s in DF%d:\n", target, drive);
             return 0;
         }
@@ -239,8 +239,10 @@ static int insert_disk(int drive, const char *file)
         }
     }
 
-    /* The failed path stays in the configuration; clear it so DF<n>: reads as empty. */
-    EjectDisk((ULONG)drive);
+    /* A path that failed to load stays in the configuration; clear it so DF<n>: reads as empty. */
+    if (!drive_has_disk(drive) && strcmp(drive_image(drive), target) == 0) {
+        EjectDisk((ULONG)drive);
+    }
     printf("Amiberry could not load %s into DF%d:. Check that the file exists on the host and is a disk image Amiberry can read.\n",
            target, drive);
     return HOST_RETURN_ERROR;
